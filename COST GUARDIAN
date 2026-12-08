@@ -1,0 +1,221 @@
+// How to connect your Telegram Bot to a Google Spreadsheet (Google Apps Script)
+// https://www.youtube.com/watch?v=mKSXd_od4Lg
+//
+// This code must be added to the Google Apps Script file attached to the spreadsheet script editor.
+// Full steps in the readme
+
+var token = "6878473613:AAFThXQpiANPvTxO-CIDPOpzVntY516ImiQ";     // 1. FILL IN YOUR OWN TOKEN
+var telegramUrl = "https://api.telegram.org/bot" + token;
+var webAppUrl = "https://script.google.com/macros/s/AKfycbyH04PfTVanD2CiYQSES_C6ami7KS6J6Uv8_3Xs0fVq11qQbl7QwexQ0ri0SlVKvBZKmg/exec"; // 2. FILL IN YOUR GOOGLE WEB APP ADDRESS
+var ssId = "1uoZmoVI2PEe1p2yBKZq4niJOupKMWeZIpBuHK-OQMvo";      // 3. FILL IN THE ID OF YOUR SPREADSHEET
+var adminID = "2047148660";   // 4. Fill in your own Telegram ID for debugging
+
+var dataorder = [
+"orderedby",
+"cost",
+"ordermelalui",
+"namabarang",
+"jumlah",
+"satuan",
+"spesifikasi",
+"linkbarang",
+"keperluan",
+"assignke"
+];
+
+function getMe() {
+var url = telegramUrl + "/getMe";
+var response = UrlFetchApp.fetch(url);
+Logger.log(response.getContentText());
+}
+
+function setWebhook() {
+var url = telegramUrl + "/setWebhook?url=" + webAppUrl;
+var response = UrlFetchApp.fetch(url);
+Logger.log(response.getContentText());
+}
+
+function getWebhookInfo() {
+var url = telegramUrl + "/getWebhookInfo";
+var response = UrlFetchApp.fetch(url);
+Logger.log(response.getContentText());
+}
+
+function sendText(id,text) {
+var url = telegramUrl + "/sendMessage?chat_id=" + id + "&text=" + encodeURIComponent(text);
+var response = UrlFetchApp.fetch(url);
+Logger.log(response.getContentText());
+}
+
+
+function sendTextPost(id,message_id,text,keyboard) {
+var answer = {
+parse_mode: 'HTML',
+chat_id : id,
+text :text,
+reply_to_message_id : message_id,
+reply_markup: {
+resize_keyboard: true,
+selective : true,
+keyboard : keyboard,
+}
+};
+
+var options = {
+method: 'post',
+contentType: 'application/json',
+payload: JSON.stringify(answer)
+};
+console.log(text);
+console.log(answer);
+console.log(options);
+console.log(UrlFetchApp.fetch(telegramUrl + "/sendMessage", options));
+
+}
+
+function removeKeyboard(id){
+
+var answer = {
+parse_mode: 'HTML',
+text : "keyboard deleted",
+chat_id : id,
+reply_markup: {
+remove_keyboard : true
+}
+};
+
+var options = {
+method: 'post',
+contentType: 'application/json',
+payload: JSON.stringify(answer)
+};
+console.log(UrlFetchApp.fetch(telegramUrl + "/sendMessage", options));
+
+}
+
+//================================================================================
+
+
+function doPost(e) {
+try {
+// this is where telegram works
+var data = JSON.parse(e.postData.contents);
+var text = data.message.text;
+var message_id = data.message.message_id;
+var id = data.message.chat.id;
+var name = data.message.from.first_name + " " + data.message.from.last_name;
+var sheet = SpreadsheetApp.openById(ssId).getSheetByName("ORDER MATERIAL");
+var answer="";
+var keyboard = [];
+console.log(id);
+if(/^\//.test(text)) {
+if(/^\/start/.test(text)) {
+answer = "Selamat datang " + name + "\n";
+answer += "Silahkan pilih perintah berikut:\n";
+answer += "/start    untuk memulai\n";
+answer += "/format   untuk format report\n";
+
+
+
+var keyboard =[
+[{"text": "/start"},{"text": "/format"}]
+];
+}
+else if(/^\/format/.test(text)) {
+answer = "/order :\n";
+answer += "Ordered By : FARIS\n";
+answer += "Cost : 2410\n";
+answer += "Order Melalui : PR \n";
+answer += "Nama Barang : Bor DC\n";
+answer += "Jumlah : 1\n";
+answer += "Satuan : EA\n";
+answer += "Spesifikasi : BOSCH 18V\n";
+answer += "Link Barang : www.tokopedia.com \n";
+answer += "Keperluan : Tool Maintenance Tim Civil \n";
+answer += "Assign Ke : Livi\n";
+
+}
+else if(/^\/order/.test(text)) {
+var newText = chatToVariabel(text.slice(1),"\n");
+var cekKeys = isExistKeys(newText, dataorder);
+console.log(cekKeys);
+if (cekKeys[0]==true){
+if(sheet.appendRow([
+new Date(),
+id,
+name,
+newText.orderedby,
+newText.cost,
+newText.ordermelalui,
+newText.namabarang,
+newText.jumlah,
+newText.satuan,
+newText.spesifikasi,
+newText.linkbarang,
+newText.keperluan,
+newText.assignke,
+
+
+])){
+answer = "Terimakasih "+ newText.orderedby + ", orderan anda sudah disimpan";
+}
+else {
+answer = "Data gagal disimpan ke database, hubungi admin";
+}
+} else {
+answer = "Data tidak terbaca : " + cekKeys[1] + "\n\ngunakan format standart dengan pilih perintah berikut /format ";
+}
+}
+else{
+answer = "perintah tidak dikenali,pilih perintah /start ";
+}
+sendTextPost(id, message_id, answer, keyboard);
+Logger.log(id, message_id, answer, keyboard);
+}
+} catch(e) {
+sendText(adminID, false, JSON.stringify(e,null,4));
+}
+}
+
+
+//================================================================================
+function chatToVariabel(textIn, separator){
+var textOut = "{";
+var textSplit = textIn.split(separator);
+for ( var i in textSplit) {
+if(textSplit[i].indexOf(":")>0){
+if( i > 0)textOut += ", ";
+var temp = textSplit[i].split(":")[0].trim().toLowerCase();
+if(temp.indexOf(" ")>0)temp = temp.split(" ").join("");
+textOut += "\"" + temp + "\":";
+temp = textSplit[i].split(":").slice(1).join(":");
+temp = temp.trim();
+if(temp.indexOf("\n")>0)temp = temp.split("\n").join("\\n");
+textOut += "\"" + temp + "\"";
+}
+}
+textOut = textOut + "}";
+Logger.log(textOut);
+textOut = JSON.parse(textOut);
+return textOut;
+}
+
+
+function isExistKey(obj, keyName){
+let keyExist = Object.keys(obj).some(key => key === keyName);
+return keyExist;
+};
+
+function isExistKeys(obj, arr){
+var result = [true, ""];
+for(i in arr){
+if(isExistKey(obj, arr[i]) == false ){
+result[0] = false;
+
+if( i > 0 )result[1] += ", ";
+result[1] += arr[i];
+
+}
+}
+return result;
+}
