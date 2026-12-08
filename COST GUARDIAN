@@ -2,10 +2,8 @@
 // https://www.youtube.com/watch?v=mKSXd_od4Lg
 //
 // This code must be added to the Google Apps Script file attached to the spreadsheet script editor.
-// Full steps in the readme
 
-var token = "6878473613:AAFThXQpiANPvTxO-CIDPOpzVntY516ImiQ";     // 1. FILL IN YOUR OWN TOKEN
-var telegramUrl = "https://api.telegram.org/bot" + token;
+// 1. Set TELEGRAM_BOT_TOKEN in Project Settings > Script Properties.
 var webAppUrl = "https://script.google.com/macros/s/AKfycbyH04PfTVanD2CiYQSES_C6ami7KS6J6Uv8_3Xs0fVq11qQbl7QwexQ0ri0SlVKvBZKmg/exec"; // 2. FILL IN YOUR GOOGLE WEB APP ADDRESS
 var ssId = "1uoZmoVI2PEe1p2yBKZq4niJOupKMWeZIpBuHK-OQMvo";      // 3. FILL IN THE ID OF YOUR SPREADSHEET
 var adminID = "2047148660";   // 4. Fill in your own Telegram ID for debugging
@@ -23,32 +21,43 @@ var dataorder = [
 "assignke"
 ];
 
+function getTelegramUrl() {
+  var token = PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN");
+  token = (token || "").trim();
+
+  if (!token) {
+    throw new Error("Set TELEGRAM_BOT_TOKEN in Project Settings > Script Properties.");
+  }
+
+  return "https://api.telegram.org/bot" + token;
+}
+
 function getMe() {
-var url = telegramUrl + "/getMe";
+var url = getTelegramUrl() + "/getMe";
 var response = UrlFetchApp.fetch(url);
 Logger.log(response.getContentText());
 }
 
 function setWebhook() {
-var url = telegramUrl + "/setWebhook?url=" + webAppUrl;
+var url = getTelegramUrl() + "/setWebhook?url=" + webAppUrl;
 var response = UrlFetchApp.fetch(url);
 Logger.log(response.getContentText());
 }
 
 function getWebhookInfo() {
-var url = telegramUrl + "/getWebhookInfo";
+var url = getTelegramUrl() + "/getWebhookInfo";
 var response = UrlFetchApp.fetch(url);
 Logger.log(response.getContentText());
 }
 
 function sendText(id,text) {
-var url = telegramUrl + "/sendMessage?chat_id=" + id + "&text=" + encodeURIComponent(text);
+var url = getTelegramUrl() + "/sendMessage?chat_id=" + id + "&text=" + encodeURIComponent(text);
 var response = UrlFetchApp.fetch(url);
 Logger.log(response.getContentText());
 }
 
 
-function sendTextPost(id,message_id,text,keyboard) {
+function sendTextPost(id,message_id,text,keyboard,telegramUrl = getTelegramUrl()) {
 var answer = {
 parse_mode: 'HTML',
 chat_id : id,
@@ -89,7 +98,7 @@ method: 'post',
 contentType: 'application/json',
 payload: JSON.stringify(answer)
 };
-console.log(UrlFetchApp.fetch(telegramUrl + "/sendMessage", options));
+console.log(UrlFetchApp.fetch(getTelegramUrl() + "/sendMessage", options));
 
 }
 
@@ -97,6 +106,7 @@ console.log(UrlFetchApp.fetch(telegramUrl + "/sendMessage", options));
 
 
 function doPost(e) {
+var telegramUrl = getTelegramUrl();
 try {
 // this is where telegram works
 var data = JSON.parse(e.postData.contents);
@@ -169,7 +179,7 @@ answer = "Data tidak terbaca : " + cekKeys[1] + "\n\ngunakan format standart den
 else{
 answer = "perintah tidak dikenali,pilih perintah /start ";
 }
-sendTextPost(id, message_id, answer, keyboard);
+sendTextPost(id, message_id, answer, keyboard, telegramUrl);
 Logger.log(id, message_id, answer, keyboard);
 }
 } catch(e) {
